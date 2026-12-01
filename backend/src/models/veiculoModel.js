@@ -1,61 +1,100 @@
-// Dados temporários em memória. Na etapa de persistência, esta camada será adaptada para SQLite.
-let veiculos = [];
-let proximoId = 1;
+import { db } from "../db.js";
+
+// Traduz os nomes das colunas do SQLite (snake_case) para o JSON da API
+// (camelCase), preservando o contrato usado pelo service e pelo frontend.
+const COLUNAS = `
+  id,
+  anunciante_id AS anuncianteId,
+  marca,
+  modelo,
+  ano,
+  placa,
+  valor_diaria AS valorDiaria,
+  status
+`;
 
 export const veiculoModel = {
   listar() {
-    return veiculos;
+    return db.prepare(`
+      SELECT ${COLUNAS}
+      FROM veiculos
+      ORDER BY id
+    `).all();
   },
 
   listarPorAnunciante(anuncianteId) {
-    return veiculos.filter((veiculo) => veiculo.anuncianteId === anuncianteId);
+    return db.prepare(`
+      SELECT ${COLUNAS}
+      FROM veiculos
+      WHERE anunciante_id = ?
+      ORDER BY id
+    `).all(Number(anuncianteId));
   },
 
   buscarPorId(id) {
-    return veiculos.find((veiculo) => veiculo.id === id) ?? null;
+    return db.prepare(`
+      SELECT ${COLUNAS}
+      FROM veiculos
+      WHERE id = ?
+    `).get(Number(id)) ?? null;
   },
 
   existePlaca(placa, ignorarId = null) {
     const placaNormalizada = placa.toUpperCase();
-    return veiculos.some(
-      (veiculo) =>
-        veiculo.placa === placaNormalizada && veiculo.id !== ignorarId
-    );
+    const linha = ignorarId === null
+      ? db.prepare("SELECT 1 FROM veiculos WHERE placa = ?")
+          .get(placaNormalizada)
+      : db.prepare("SELECT 1 FROM veiculos WHERE placa = ? AND id <> ?")
+          .get(placaNormalizada, Number(ignorarId));
+
+    return linha !== undefined;
   },
 
   inserir({ anuncianteId, marca, modelo, ano, placa, valorDiaria, status }) {
-    const novo = {
-      id: proximoId++,
-      anuncianteId,
+    const resultado = db.prepare(`
+      INSERT INTO veiculos (
+        anunciante_id, marca, modelo, ano, placa, valor_diaria, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      Number(anuncianteId),
       marca,
       modelo,
-      ano,
-      placa: placa.toUpperCase(),
-      valorDiaria,
-      status: status ?? "DISPONIVEL"
-    };
+      Number(ano),
+      placa.toUpperCase(),
+      Number(valorDiaria),
+      status ?? "DISPONIVEL"
+    );
 
-    veiculos.push(novo);
-    return novo;
+    return this.buscarPorId(Number(resultado.lastInsertRowid));
   },
 
   atualizar(id, dados) {
-    const indice = veiculos.findIndex((veiculo) => veiculo.id === id);
-    if (indice === -1) return null;
+    const atual = this.buscarPorId(id);
+    if (!atual) return null;
 
-    veiculos[indice] = {
-      ...veiculos[indice],
-      ...dados,
-      id,
-      placa: dados.placa.toUpperCase()
-    };
+    const novo = { ...atual, ...dados };
+    db.prepare(`
+      UPDATE veiculos
+      SET anunciante_id = ?, marca = ?, modelo = ?, ano = ?,
+          placa = ?, valor_diaria = ?, status = ?
+      WHERE id = ?
+    `).run(
+      Number(novo.anuncianteId),
+      novo.marca,
+      novo.modelo,
+      Number(novo.ano),
+      novo.placa.toUpperCase(),
+      Number(novo.valorDiaria),
+      novo.status,
+      Number(id)
+    );
 
-    return veiculos[indice];
+    return this.buscarPorId(id);
   },
 
   remover(id) {
-    const quantidadeAntes = veiculos.length;
-    veiculos = veiculos.filter((veiculo) => veiculo.id !== id);
-    return veiculos.length < quantidadeAntes;
+    const resultado = db.prepare("DELETE FROM veiculos WHERE id = ?")
+      .run(Number(id));
+    return resultado.changes > 0;
   }
 };

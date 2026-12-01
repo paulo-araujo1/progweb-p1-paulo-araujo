@@ -1,4 +1,5 @@
 import { anuncianteModel } from "../models/anuncianteModel.js";
+import { veiculoModel } from "../models/veiculoModel.js";
 import { erro } from "../utils/erro.js";
 
 const TIPOS_VALIDOS = ["PESSOA_FISICA", "EMPRESA"];
@@ -51,7 +52,13 @@ export const anuncianteService = {
     return anuncianteModel.atualizar(id, dadosAtualizados);
   },
 
+
   remover(id) {
+    // Regra: um anunciante com veículos cadastrados não pode ser removido.
+    if (veiculoModel.listarPorAnunciante(id).length > 0) {
+      throw erro(409, "Anunciante possui veículos cadastrados. Remova os veículos primeiro.");
+    }
+
     const removido = anuncianteModel.remover(id);
     if (!removido) throw erro(404, "Anunciante não encontrado");
   }
