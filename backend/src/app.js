@@ -2,6 +2,8 @@ import express from 'express';
 import cors from 'cors';      
 import anuncianteRouter from './routes/anunciante.js';
 import veiculoRouter from './routes/veiculo.js';
+import locatariosRouter from "./routes/locatarios.js";
+import locacoesRouter from "./routes/locacoes.js";
 import { logger } from './middleware/logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -19,13 +21,16 @@ app.get('/', (req, res) => {
   res.json({
     api: 'VemDeCar API',
     versao: '1.0.0',
-    rotas: ['/anunciantes', '/veiculos']
+    rotas: ["/anunciantes", "/veiculos", "/locatarios", "/locacoes"]
   });
 });
 
 // Rotas
 app.use('/anunciantes', anuncianteRouter);
 app.use('/veiculos', veiculoRouter);
+app.use("/locatarios", locatariosRouter);
+app.use("/locacoes", locacoesRouter);
+
 
 // Rota não encontrada
 app.use((req, res) => {

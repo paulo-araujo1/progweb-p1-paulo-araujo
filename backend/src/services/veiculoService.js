@@ -1,5 +1,6 @@
 import { veiculoModel } from "../models/veiculoModel.js";
 import { anuncianteModel } from "../models/anuncianteModel.js";
+import { locacaoModel } from "../models/locacaoModel.js";
 import { erro } from "../utils/erro.js";
 
 const STATUS_VALIDOS = ["DISPONIVEL", "INATIVO"];
@@ -115,7 +116,19 @@ export const veiculoService = {
   },
 
   remover(id) {
-    const removido = veiculoModel.remover(id);
-    if (!removido) throw erro(404, "Veículo não encontrado");
+  const veiculo = veiculoModel.buscarPorId(id);
+
+  if (!veiculo) {
+    throw erro(404, "Veículo não encontrado");
+  }
+
+  if (locacaoModel.existePorVeiculo(id)) {
+    throw erro(
+      409,
+      "Não é possível excluir este veículo, pois existem locações vinculadas."
+    );
+    }
+
+  veiculoModel.remover(id);
   }
 };
